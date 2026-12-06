@@ -6,6 +6,10 @@ let detailModels = [];
 
 let currentTaskAction = null;
 
+let detailCicCasa = null;
+let cicCasaLoading = false;
+let cicCasaError = '';
+
 /**
  * Load màn hình chi tiết hồ sơ
  */
@@ -400,6 +404,14 @@ async function loadDetailDossierPage(applicationId) {
 
                 </div>
 
+                <!-- ========================= -->
+<!-- THÔNG TIN CIC / CASA      -->
+<!-- ========================= -->
+<div
+    id="cicCasaSection"
+    class="detail-card"
+    style="display: none;">
+</div>
 
                 <!-- ========================= -->
                 <!-- CÂU HỎI CHẤM ĐIỂM -->
@@ -419,6 +431,14 @@ async function loadDetailDossierPage(applicationId) {
 
 
                     <div class="detail-action-right">
+
+                    <button
+    type="button"
+    class="btn-task-action btn-secondary"
+    id="btnFetchCicCasa"
+    style="display: none;">
+    Kéo thông tin CIC/CASA
+</button>
 
                         <button
                             type="button"
@@ -691,6 +711,9 @@ async function loadDetailDossier(applicationId) {
                 ? data.models
                 : [];
 
+        detailCicCasa =
+            data.cicCasaResponse || null;
+
         console.log(
             'Detail task:',
             detailTask
@@ -713,6 +736,8 @@ async function loadDetailDossier(applicationId) {
         renderApplication();
 
         renderModels();
+
+        renderCicCasaSection();
 
         // Update button theo task status + role
         updateDetailActionButtons();
@@ -768,6 +793,8 @@ async function loadDetailDossier(applicationId) {
  * Hiển thị button action theo status task và roleGroup
  */
 function updateDetailActionButtons() {
+
+    updateCicCasaButtonVisibility();
 
     const btnComplete =
         document.getElementById('btnCompleteDossier');
@@ -1196,6 +1223,233 @@ if (applicationCreatedByElement) {
 }
 
 
+function updateCicCasaButtonVisibility() {
+    const btnFetchCicCasa = document.getElementById('btnFetchCicCasa');
+    if (!btnFetchCicCasa) {
+        return;
+    }
+
+    const appStatus = getApplicationStatus();
+    const taskStatus = String(detailTask?.status || '').trim().toUpperCase();
+
+    let user = {};
+    try {
+        user = JSON.parse(localStorage.getItem('credit_scoring_user') || '{}');
+    } catch (e) {
+        user = {};
+    }
+    console.log('user login: '+user)
+    const roleGroup = String(user?.roleGroup || '').trim().toUpperCase();
+
+    // Chỉ role_group = 'RB_CA' mới được hiển thị nút lấy thông tin CIC/CASA
+    const canFetch =
+        !!detailTask &&
+        appStatus !== 'CLOSED' &&
+        appStatus !== 'APPROVED' &&
+        appStatus !== 'REJECTED' &&
+        taskStatus === 'IN_PROGRESS' &&
+        roleGroup === 'RB_CA';
+
+    btnFetchCicCasa.style.display = canFetch ? 'inline-flex' : 'none';
+    btnFetchCicCasa.disabled = cicCasaLoading;
+    btnFetchCicCasa.textContent = cicCasaLoading
+        ? 'Đang kéo CIC/CASA...'
+        : (detailCicCasa ? '↻ Kéo lại thông tin CIC/CASA' : 'Kéo thông tin CIC/CASA');
+}
+
+function formatCicCasaMoney(amount) {
+    if (amount === null || amount === undefined || amount === '') {
+        return '-';
+    }
+    const num = Number(amount);
+    if (Number.isNaN(num)) {
+        return escapeHtml(String(amount));
+    }
+    return num.toLocaleString('vi-VN') + ' ₫';
+}
+
+function renderCicCasaSection() {
+    const section = document.getElementById('cicCasaSection');
+    if (!section) {
+        return;
+    }
+
+    section.style.display = 'block';
+
+    const docInfo = `${escapeHtml(detailApplication?.legalDocType || 'Giấy tờ')}: <strong>${escapeHtml(detailApplication?.legalDocNumber || '-')}</strong>`;
+
+    if (cicCasaLoading) {
+        section.innerHTML = `
+            <div class="detail-card-header">
+                <div>
+                    <h3>Thông tin CIC &amp; CASA</h3>
+                    <span>${docInfo}</span>
+                </div>
+            </div>
+            <div class="detail-loading">Đang kéo thông tin CIC &amp; CASA...</div>
+        `;
+        return;
+    }
+
+    if (cicCasaError) {
+        section.innerHTML = `
+            <div class="detail-card-header">
+                <div>
+                    <h3>Thông tin CIC &amp; CASA</h3>
+                    <span>${docInfo}</span>
+                </div>
+            </div>
+            <div class="detail-error">${escapeHtml(cicCasaError)}</div>
+        `;
+        return;
+    }
+
+    const cic = detailCicCasa?.cic || {};
+    const casa = detailCicCasa?.casa || {};
+    const accounts = Array.isArray(casa.accounts) ? casa.accounts : [];
+    const debtGroup = cic.highestDebtGroup || '-';
+    const isHighRisk = debtGroup && debtGroup !== 'NHOM_1' && debtGroup !== '-';
+
+    section.innerHTML = `
+        <div class="detail-card-header">
+            <div>
+                <h3>Thông tin CIC &amp; CASA</h3>
+                <span>
+                    ${docInfo}
+                    &nbsp;|&nbsp; CIF: <strong>${escapeHtml(detailCicCasa?.cif || detailApplication?.cif || '-')}</strong>
+                    &nbsp;|&nbsp; Thời điểm kéo: <strong>${escapeHtml(detailCicCasa?.fetchedAt || '-')}</strong>
+                </span>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 12px;">
+            <div class="detail-card" style="margin: 0;">
+                <div class="section-title">CIC</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Điểm CIC</label>
+                        <input type="text" value="${escapeHtml(cic.creditScore || '-')}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Nhóm nợ cao nhất</label>
+                        <input
+                            type="text"
+                            value="${escapeHtml(debtGroup)}"
+                            style="${isHighRisk ? 'color: #c92a2a; font-weight: 700;' : 'color: #2b8a3e; font-weight: 600;'}"
+                            readonly
+                            tabindex="-1"
+                            aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng dư nợ</label>
+                        <input type="text" value="${formatCicCasaMoney(cic.totalDebt)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Nợ quá hạn</label>
+                        <input type="text" value="${formatCicCasaMoney(cic.overdueAmount)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Số TCTD</label>
+                        <input type="text" value="${escapeHtml(cic.institutionCount ?? '-')}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Ngày báo cáo</label>
+                        <input type="text" value="${escapeHtml(cic.reportDate || '-')}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card" style="margin: 0;">
+                <div class="section-title">CASA</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Số tài khoản</label>
+                        <input type="text" value="${escapeHtml(casa.accountCount ?? accounts.length)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng số dư hiện tại</label>
+                        <input type="text" value="${formatCicCasaMoney(casa.totalBalance)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Số dư BQ 3 tháng</label>
+                        <input type="text" value="${formatCicCasaMoney(casa.avgBalance3m)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group">
+                        <label>Số dư BQ 6 tháng</label>
+                        <input type="text" value="${formatCicCasaMoney(casa.avgBalance6m)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                    <div class="form-group form-group-full">
+                        <label>Dòng tiền vào BQ/tháng</label>
+                        <input type="text" value="${formatCicCasaMoney(casa.monthlyInflowAvg)}" readonly tabindex="-1" aria-readonly="true">
+                    </div>
+                </div>
+
+                ${accounts.length > 0 ? `
+                    <div class="section-title" style="margin-top: 12px;">Danh sách tài khoản</div>
+                    <div style="overflow-x: auto;">
+                        <table class="question-table" style="width: 100%; table-layout: fixed; border-collapse: collapse;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 28%; text-align: left; white-space: nowrap;">Số TK</th>
+                                    <th style="width: 44%; text-align: right; white-space: nowrap;">Số dư</th>
+                                    <th style="width: 28%; text-align: left; white-space: nowrap;">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${accounts.map(acc => {
+                                    const rawStatus = String(acc.accountStatus || '').trim().toUpperCase();
+                                    const statusLabel = rawStatus === 'ACTIVE'
+                                        ? 'Đang hoạt động'
+                                        : rawStatus === 'DORMANT'
+                                            ? 'Không hoạt động'
+                                            : escapeHtml(acc.accountStatus || '-');
+
+                                    return `
+                                        <tr>
+                                            <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px;">
+                                                ${escapeHtml(acc.accountNumber || '')}
+                                            </td>
+                                            <td style="white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; padding-right: 12px;">
+                                                ${formatCicCasaMoney(acc.currentBalance)}
+                                            </td>
+                                            <td style="white-space: nowrap; padding-left: 8px;">
+                                                ${escapeHtml(statusLabel)}
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : ''}
+            </div>
+        </div>
+    `;
+}
+
+
+/**
+ * Đẩy dữ liệu CIC/CASA đã kéo vào bên trong object detailTask trước khi gửi complete
+ */
+function attachCicCasaToTask() {
+    if (!detailTask) {
+        console.error('Không có detailTask để gắn dữ liệu CIC/CASA.');
+        return;
+    }
+
+    // Nếu chưa kéo CIC/CASA (hoặc bị lỗi) thì gán null để tránh gửi dữ liệu dở dang
+    if (!detailCicCasa) {
+        detailTask.cicCasaResponse = null;
+        return;
+    }
+
+    // Chuẩn hóa snapshot dữ liệu CIC/CASA đưa vào task
+    detailTask.cicCasaResponse = detailCicCasa || null;
+
+    console.log('Detail task sau khi gắn dữ liệu CIC/CASA:', detailTask);
+}
+
+
 /**
  * Render danh sách model và câu hỏi
  */
@@ -1552,6 +1806,16 @@ function registerDetailDossierEvents() {
     const taskActionReason =
         document.getElementById('taskActionReason');
 
+        const btnFetchCicCasa =
+    document.getElementById('btnFetchCicCasa');
+
+btnFetchCicCasa?.addEventListener(
+    'click',
+    async function () {
+        await fetchCicCasa();
+    }
+);
+
 
     // =========================
     // HOÀN THÀNH
@@ -1700,6 +1964,97 @@ function registerDetailDossierEvents() {
 
         }
     );
+}
+
+
+async function fetchCicCasa() {
+    if (cicCasaLoading) {
+        return;
+    }
+
+    const legalDocNumber = String(
+        detailApplication?.legalDocNumber ||
+        detailTask?.legalDocNumber ||
+        ''
+    ).trim();
+
+    if (!legalDocNumber) {
+        cicCasaError = 'Không tìm thấy số giấy tờ pháp lý (legalDocNumber) của hồ sơ.';
+        renderCicCasaSection();
+        return;
+    }
+
+    cicCasaLoading = true;
+    cicCasaError = '';
+    updateCicCasaButtonVisibility();
+    renderCicCasaSection();
+
+    try {
+        const requestBody = {
+            applicationId: detailTask?.applicationId || detailApplication?.id || null,
+            cif: detailApplication?.cif || null,
+            legalDocType: detailApplication?.legalDocType || null,
+            legalDocNumber: legalDocNumber,
+            fullName: detailApplication?.fullName || null
+        };
+
+        console.log('Call CIC/CASA API:', requestBody);
+
+        const response = await fetch(
+            `${API_BASE_URL}/scoring/api/v1/scoring/tasks/cic-casa`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestBody)
+            }
+        );
+
+        const responseText = await response.text();
+        let responseData = null;
+
+        if (responseText) {
+            try {
+                responseData = JSON.parse(responseText);
+            } catch (parseErr) {
+                if (response.ok) {
+                    throw new Error('API trả về dữ liệu CIC/CASA không hợp lệ.');
+                }
+            }
+        }
+
+        if (!response.ok) {
+            const errMsg =
+                responseData?.errorMsg ||
+                responseData?.message ||
+                responseData?.error ||
+                responseText ||
+                `Không thể kéo thông tin CIC/CASA. HTTP ${response.status}`;
+            throw new Error(errMsg);
+        }
+
+        if (!responseData || typeof responseData !== 'object') {
+            throw new Error('API không trả về dữ liệu CIC/CASA.');
+        }
+
+        if (responseData.errorMsg) {
+            throw new Error(responseData.errorMsg);
+        }
+
+        detailCicCasa = responseData;
+        cicCasaError = '';
+
+        console.log('CIC/CASA data:', detailCicCasa);
+
+    } catch (error) {
+        console.error('Fetch CIC/CASA error:', error);
+        cicCasaError = error?.message || 'Không thể kéo thông tin CIC/CASA.';
+    } finally {
+        cicCasaLoading = false;
+        updateCicCasaButtonVisibility();
+        renderCicCasaSection();
+    }
 }
 
 
@@ -2042,116 +2397,6 @@ function closeTaskActionModal() {
 }
 
 
-// function openCloseDossierModal() {
-
-//     const modal = document.getElementById('closeDossierModal');
-//     const reasonInput = document.getElementById('closeDossierReason');
-//     const errorElement = document.getElementById('closeDossierReasonError');
-
-//     if (!modal) {
-//         console.error('Không tìm thấy #closeDossierModal');
-//         return;
-//     }
-
-//     if (reasonInput) {
-//         reasonInput.value = '';
-//     }
-
-//     if (errorElement) {
-//         errorElement.textContent = '';
-//         errorElement.style.display = 'none';
-//     }
-
-//     modal.style.display = 'flex';
-
-//     setTimeout(() => {
-//         reasonInput?.focus();
-//     }, 100);
-// }
-
-
-// function closeCloseDossierModal() {
-
-//     const modal = document.getElementById('closeDossierModal');
-//     const reasonInput = document.getElementById('closeDossierReason');
-//     const errorElement = document.getElementById('closeDossierReasonError');
-
-//     if (modal) {
-//         modal.style.display = 'none';
-//     }
-
-//     if (reasonInput) {
-//         reasonInput.value = '';
-//     }
-
-//     if (errorElement) {
-//         errorElement.textContent = '';
-//         errorElement.style.display = 'none';
-//     }
-// }
-
-
-// async function confirmCloseDossier() {
-
-//     const reasonInput = document.getElementById('closeDossierReason');
-//     const errorElement = document.getElementById('closeDossierReasonError');
-
-//     if (!reasonInput) {
-//         console.error('Không tìm thấy #closeDossierReason');
-//         return;
-//     }
-
-//     const reason = String(reasonInput.value || '').trim();
-
-//     // Validate lý do
-//     if (!reason) {
-
-//         if (errorElement) {
-//             errorElement.textContent =
-//                 'Vui lòng nhập lý do Đóng hồ sơ.';
-//             errorElement.style.display = 'block';
-//         }
-
-//         reasonInput.focus();
-
-//         return;
-//     }
-
-//     if (!detailTask) {
-//         alert('Không tìm thấy thông tin task.');
-//         return;
-//     }
-
-//     // Xóa error
-//     if (errorElement) {
-//         errorElement.textContent = '';
-//         errorElement.style.display = 'none';
-//     }
-
-//     /*
-//      * Quan trọng:
-//      * Gán lý do trực tiếp vào detailTask
-//      */
-//     detailTask.comment = reason;
-
-//     /*
-//      * completeDossier() sẽ tiếp tục gán:
-//      *
-//      * detailTask.completeType = 'CLOSED';
-//      *
-//      * và gửi toàn bộ detailTask lên backend.
-//      */
-//     const success = await completeDossier('CLOSED');
-
-//     /*
-//      * Chỉ đóng modal khi API thành công.
-//      * Nếu API lỗi thì giữ modal để user có thể sửa/thử lại.
-//      */
-//     if (success) {
-//         closeCloseDossierModal();
-//     }
-// }
-
 function showClosedApplicationBanner(reason) {
 
     const banner =
@@ -2194,6 +2439,7 @@ function showClosedApplicationBanner(reason) {
 function hideAllTaskActions() {
 
     const buttonIds = [
+        'btnFetchCicCasa',
         'btnCompleteDossier',
         'btnCloseDossier',
         'btnApproveDossier',
@@ -2337,6 +2583,8 @@ async function completeDossier(completeType) {
     // =====================================================
 
     collectQuestionAnswers();
+
+    attachCicCasaToTask();
 
 
     // =====================================================
@@ -2591,6 +2839,11 @@ async function completeDossier(completeType) {
                 ? responseData.models
                 : detailModels;
 
+        if (!detailTask.cicCasaResponse && detailCicCasa) {
+            detailTask.cicCasaResponse = detailCicCasa;
+        }
+
+        detailCicCasa = detailTask.cicCasaResponse || detailCicCasa;
 
         console.log(
             'detailTask sau khi complete:',
@@ -2610,6 +2863,8 @@ async function completeDossier(completeType) {
         renderApplication();
 
         renderModels();
+
+        renderCicCasaSection();
 
         updateDetailActionButtons();
 

@@ -180,6 +180,15 @@ public class ScoringService implements IScoring {
             return buildFailTask("KHÔNG THÀNH CÔNG. LÝ DO ĐÓNG HỒ SƠ KHÔNG ĐƯỢC ĐỂ TRỐNG");
         taskSaved.setComment(taskRequest.getComment());
         taskSaved.setModels(taskRequest.getModels());
+        if (RoleGroup.RB_CA == taskSaved.getRoleGroup() && taskRequest.getCicCasaResponse() != null) {
+            List<CreditTask> tasks = taskRepository.findAllByApplicationId(application.getId());
+            List<CreditTask> rmTasks = tasks.stream()
+                    .filter(task -> RoleGroup.RB_RM == task.getRoleGroup())
+                    .toList();
+            rmTasks.forEach(rmTask -> rmTask.setCicCasaResponse(taskRequest.getCicCasaResponse()));
+            taskRepository.saveAll(rmTasks);
+            taskSaved.setCicCasaResponse(taskRequest.getCicCasaResponse());
+        }
         taskSaved.setStatus(CreditStatus.COMPLETED);
         CreditApplication applicationSaved = application;
         if (RoleGroup.RB_AM == taskSaved.getRoleGroup() || CreditStatus.CLOSED == taskRequest.getCompleteType()) {
@@ -191,6 +200,13 @@ public class ScoringService implements IScoring {
                     : CreditStatus.APPROVED == application.getStatus() ? "ĐÃ ĐƯỢC PHÊ DUYỆT với nội dung: " + taskSaved.getComment()
                     : CreditStatus.REJECTED == application.getStatus() ? "ĐÃ BỊ TỪ CHỐI PHÊ DUYỆT với lý do: " + taskSaved.getComment() : "";
             List<CreditTask> tasks = taskRepository.findAllByApplicationId(application.getId());
+            List<CreditTask> otherTasks = tasks.stream()
+                    .filter(task -> !task.getId().equals(taskRequest.getId()))
+                    .toList();
+            if (!CollectionUtils.isEmpty(otherTasks)) {
+                otherTasks.forEach(otherTask -> otherTask.setComment(taskSaved.getComment()));
+                taskRepository.saveAll(otherTasks);
+            }
             Set<String> userNames = tasks.stream()
                     .map(CreditTask::getAssignee)
                     .filter(StringUtils::hasLength).collect(Collectors.toSet());
@@ -247,6 +263,7 @@ public class ScoringService implements IScoring {
         newTask.setApplicationId(application.getId());
         newTask.setRoleGroup(nextRoleGroup);
         newTask.setModels(models);
+        newTask.setCicCasaResponse(task.getCicCasaResponse());
         newTask.setStatus(status);
         newTask.setCreateTime(now);
         newTask.setUpdateTime(now);

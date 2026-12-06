@@ -372,6 +372,11 @@
     color: #ffffff;
 }
 
+.btn-secondary {
+    background: #f89808 !important;
+    color: #ffffff !important;
+}
+
 .btn-task-close {
     background: #dc2626;
     color: #ffffff;
@@ -967,6 +972,16 @@
 
 .btn-task-complete:hover:not(:disabled) {
     background: #1d4ed8;
+}
+
+
+.btn-secondary {
+    background: #d88406;
+    color: #ffffff;
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background: #e69010;
 }
 
 

@@ -44,8 +44,14 @@ function shell(active, title, subtitle) {
     const isRBAM =
         roleGroup === 'RB_AM';
 
+    const isRBCA = roleGroup === 'RB_CA';
+
+
     const isRBRM =
         roleGroup === 'RB_RM';
+
+    const isRBADMIN =
+        roleGroup === 'RB_ADMIN';
 
 
     // =========================================================
@@ -72,12 +78,12 @@ function shell(active, title, subtitle) {
 
         // =====================================================
         // NGƯỜI DÙNG
-        // CHỈ RB_AM
+        // CHỈ RB_ADMIN
         // =====================================================
 
         if (
             targetType === 'users' &&
-            !isRBAM
+            !isRBADMIN
         ) {
 
             showPermissionToast();
@@ -88,7 +94,7 @@ function shell(active, title, subtitle) {
 
         // =====================================================
         // KHỞI TẠO HỒ SƠ
-        // CHỈ RB_RM
+        // CHỈ RB_ADMIN
         // =====================================================
 
         if (
@@ -101,15 +107,61 @@ function shell(active, title, subtitle) {
             return;
         }
 
+        if (
+            targetType === 'unassigned-dossier' && !isRBRM && !isRBCA && !isRBAM
+        ) {
+
+            showPermissionToast();
+
+            return;
+        }
+
+
+        if (
+            targetType === 'processing-dossier' && !isRBRM && !isRBCA && !isRBAM
+        ) {
+
+            showPermissionToast();
+
+            return;
+        }
+
+        if (
+            targetType === 'approved-dossier' && !isRBRM && !isRBCA && !isRBAM
+        ) {
+
+            showPermissionToast();
+
+            return;
+        }
+
+        if (
+            targetType === 'rejected-dossier' && !isRBRM && !isRBCA && !isRBAM
+        ) {
+
+            showPermissionToast();
+
+            return;
+        }
+
+        if (
+            targetType === 'closed-dossier' && !isRBRM && !isRBCA && !isRBAM
+        ) {
+
+            showPermissionToast();
+
+            return;
+        }
+
 
         // =====================================================
         // CÂU HỎI
-        // CHỈ RB_AM
+        // CHỈ RB_ADMIN
         // =====================================================
 
         if (
             targetType === 'questions' &&
-            !isRBAM
+            !isRBADMIN
         ) {
 
             showPermissionToast();
@@ -125,7 +177,7 @@ function shell(active, title, subtitle) {
 
         if (
             targetType === 'models' &&
-            !isRBAM
+            !isRBADMIN
         ) {
 
             showPermissionToast();
@@ -158,6 +210,32 @@ function shell(active, title, subtitle) {
             case 'create-dossier':
 
                 loadCreateDossierPage();
+
+                break;
+
+            case 'unassigned-dossier':
+
+                loadUnassignedDossiersPage();
+
+                break;
+            case 'processing-dossier':
+
+                loadInprogressDossiersPage();
+
+                break;
+            case 'approved-dossier':
+
+                loadApprovedDossiersPage();
+
+                break;
+            case 'rejected-dossier':
+
+                loadRejectedDossiersPage();
+
+                break;
+            case 'closed-dossier':
+
+                loadClosedDossiersPage();
 
                 break;
 
@@ -317,10 +395,8 @@ function shell(active, title, subtitle) {
                                 ? 'active'
                                 : ''
                         }"
-                        onclick="
-                            event.stopPropagation();
-                            loadUnassignedDossiersPage()
-                        "
+                        data-permission-target="unassigned-dossier"
+                        id="navUnassignedDossier"
                     >
 
                         <span class="child-dot">
@@ -345,10 +421,8 @@ function shell(active, title, subtitle) {
                                 ? 'active'
                                 : ''
                         }"
-                        onclick="
-                            event.stopPropagation();
-                            loadInprogressDossiersPage()
-                        "
+                        data-permission-target="processing-dossier"
+                        id="navProcessingDossier"
                     >
 
                         <span class="child-dot">
@@ -373,10 +447,8 @@ function shell(active, title, subtitle) {
                                 ? 'active'
                                 : ''
                         }"
-                        onclick="
-                            event.stopPropagation();
-                            loadApprovedDossiersPage()
-                        "
+                        data-permission-target="approved-dossier"
+                        id="navApprovedDossier"
                     >
 
                         <span class="child-dot">
@@ -401,10 +473,8 @@ function shell(active, title, subtitle) {
                                 ? 'active'
                                 : ''
                         }"
-                        onclick="
-                            event.stopPropagation();
-                            loadRejectedDossiersPage()
-                        "
+                        data-permission-target="rejected-dossier"
+                        id="navRejectedDossier"
                     >
 
                         <span class="child-dot">
@@ -429,10 +499,8 @@ function shell(active, title, subtitle) {
                                 ? 'active'
                                 : ''
                         }"
-                        onclick="
-                            event.stopPropagation();
-                            loadClosedDossiersPage()
-                        "
+                        data-permission-target="closed-dossier"
+                        id="navClosedDossier"
                     >
 
                         <span class="child-dot">
@@ -731,7 +799,36 @@ function shell(active, title, subtitle) {
             'click',
             handleRestrictedClick
         );
-
+   document
+        .getElementById('navUnassignedDossier')
+        ?.addEventListener(
+            'click',
+            handleRestrictedClick
+        );  
+         document
+        .getElementById('navProcessingDossier')
+        ?.addEventListener(
+            'click',
+            handleRestrictedClick
+        );
+   document
+        .getElementById('navApprovedDossier')
+        ?.addEventListener(
+            'click',
+            handleRestrictedClick
+        );
+           document
+        .getElementById('navRejectedDossier')
+        ?.addEventListener(
+            'click',
+            handleRestrictedClick
+        );
+   document
+        .getElementById('navClosedDossier')
+        ?.addEventListener(
+            'click',
+            handleRestrictedClick
+        );
 
     // Câu hỏi - chỉ RB_AM
     document

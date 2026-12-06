@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ptit.entity.*;
+import ptit.service.ICicCasa;
 import ptit.service.IScoring;
 
 import java.util.List;
@@ -14,6 +15,8 @@ import java.util.List;
 public class ScoringController {
 
     private final IScoring scoringService;
+
+    private final ICicCasa cicCasaService;
 
 
     @PostMapping
@@ -64,6 +67,17 @@ public class ScoringController {
     public ResponseEntity<Object> completeTask(@RequestBody CreditTask creditTask) {
         try {
             CreditTask response = scoringService.completeTask(creditTask);
+            return ResponseEntity.ok().body(response);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("ERROR: " + e.getMessage());
+        }
+    }
+
+
+    @PostMapping("/tasks/cic-casa")
+    public ResponseEntity<Object> getCicCasaInfo(@RequestBody CicCasaFetchRequest request) {
+        try {
+            CicCasaResponse response = cicCasaService.fetchCicCasa(request);
             return ResponseEntity.ok().body(response);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("ERROR: " + e.getMessage());

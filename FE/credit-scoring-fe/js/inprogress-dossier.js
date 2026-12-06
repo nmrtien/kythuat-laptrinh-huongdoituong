@@ -126,16 +126,6 @@ async function loadInprogressDossiers() {
 
     try {
 
-        // const response = await fetch(
-        //     `${API_BASE_URL}/scoring/api/v1/scoring/IN_PROGRESS/applications`,
-        //     {
-        //         method: 'GET',
-        //         headers: {
-        //             'Content-Type': 'application/json'
-        //         }
-        //     }
-        // );
-
         const userJson = localStorage.getItem('credit_scoring_user');
 
         if (!userJson) {

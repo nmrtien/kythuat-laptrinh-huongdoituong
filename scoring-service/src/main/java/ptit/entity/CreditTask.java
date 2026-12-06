@@ -35,6 +35,9 @@ public class CreditTask {
     @Field("models")
     private List<Model> models;
 
+    @Field("cicCasaResponse")
+    private CicCasaResponse cicCasaResponse;
+
     @Field("create_time")
     private LocalDateTime createTime;
 

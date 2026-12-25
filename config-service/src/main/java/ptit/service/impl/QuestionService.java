@@ -13,13 +13,20 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Cài đặt nghiệp vụ câu hỏi chấm điểm. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class QuestionService implements IQuestion {
 
+    /** Truy cập collection question. */
     private final QuestionRepository questionRepository;
 
+    /**
+     * Tạo câu hỏi: kiểm tra dữ liệu và kiểm tra trùng mã.
+     * @param question câu hỏi cần tạo
+     * @return thông báo kết quả
+     */
     @Override
     public String create(Question question) {
         String result = validateQuestion(question);
@@ -35,6 +42,11 @@ public class QuestionService implements IQuestion {
     }
 
 
+    /**
+     * Cập nhật nội dung câu hỏi. Mã câu hỏi và mã mô hình giữ theo dữ liệu đã lưu.
+     * @param question thông tin mới, bắt buộc có id
+     * @return thông báo kết quả
+     */
     @Override
     public String update(Question question) {
         String result = validateQuestion(question);
@@ -56,42 +68,53 @@ public class QuestionService implements IQuestion {
     }
 
 
+    /** Lấy câu hỏi theo id; trả đối tượng rỗng nếu không tồn tại. */
     @Override
     public Question detail(String id) {
         return questionRepository.findById(id).orElse(new Question());
     }
 
 
+    /** Lấy toàn bộ câu hỏi. */
     @Override
     public List<Question> list() {
         return questionRepository.findAllByOrderByQuestionNameDesc();
     }
 
 
+    /** Lấy câu hỏi chưa thuộc mô hình nào. */
     @Override
     public List<Question> listValid() {
         return questionRepository.findAllByModelCodeIsNullOrderByQuestionNameDesc();
     }
 
 
+    /** Lấy câu hỏi của một mô hình và câu hỏi chưa thuộc mô hình nào. */
     @Override
     public List<Question> listDetail(String modelCode) {
         return questionRepository.findAllByModelCodeOrModelCodeIsNullOrderByQuestionNameDesc(modelCode);
     }
 
 
+    /** Lấy câu hỏi của một mô hình. */
     @Override
     public List<Question> list(String modelCode) {
         return questionRepository.findAllByModelCode(modelCode);
     }
 
 
+    /** Lấy câu hỏi của nhiều mô hình. */
     @Override
     public List<Question> list(Set<String> modelCodes) {
         return questionRepository.findAllByModelCodeIn(modelCodes);
     }
 
 
+    /**
+     * Thay danh sách câu hỏi của một mô hình.
+     * @param questionIds danh sách id câu hỏi mới
+     * @param modelCode mã mô hình
+     */
     @Override
     public void updateQuestion(Set<String> questionIds, String modelCode) {
         List<Question> questions = questionRepository.findAllByModelCode(modelCode);
@@ -100,20 +123,27 @@ public class QuestionService implements IQuestion {
                     .map(Question::getId)
                     .filter(StringUtils::hasLength)
                     .collect(Collectors.toSet());
+            // Gỡ các câu hỏi cũ khỏi mô hình
             questionRepository.updateModelCodeByQuestionIds(questionIdsSaved, null);
         }
+        // Gắn các câu hỏi mới vào mô hình
         questionRepository.updateModelCodeByQuestionIds(questionIds, modelCode);
     }
 
 
+    /** Lưu câu hỏi và trả về thông báo thành công. */
     private String saveQuestion(Question question) {
         questionRepository.save(question);
         String result = "THÀNH CÔNG";
-        log.error(result);
+        log.info(result);
         return result;
     }
 
 
+    /**
+     * Kiểm tra mã và nội dung câu hỏi.
+     * @return thông báo lỗi, hoặc null nếu hợp lệ
+     */
     private String validateQuestion(Question question) {
         if (question == null)
             return "KHÔNG THÀNH CÔNG. THÔNG TIN CÂU HỎI KHÔNG ĐƯỢC PHÉP NULL";

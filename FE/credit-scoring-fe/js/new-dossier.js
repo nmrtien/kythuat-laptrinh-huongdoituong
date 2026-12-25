@@ -356,12 +356,12 @@ function renderUnassignedDossiers() {
 
                         <td>
                             <button
-    type="button"
-    class="btn-icon btn-claim"
-    title="Nhận hồ sơ"
-    onclick="claimDossier('${escapeJs(dossier.latestTaskId || '')}')">
-    Nhận hồ sơ
-</button>
+                                type="button"
+                                class="btn-icon btn-claim"
+                                title="Nhận hồ sơ"
+                                onclick="claimDossier('${escapeJs(dossier.latestTaskId || '')}', this)">
+                                Nhận hồ sơ
+                            </button>
                         </td>
 
                     </tr>
@@ -374,7 +374,176 @@ function renderUnassignedDossiers() {
 }
 
 
-async function claimDossier(taskId) {
+// async function claimDossier(taskId) {
+
+//     if (!taskId) {
+//         showNewDossierToast(
+//             'Nhận việc không thành công',
+//             'error'
+//         );
+//         return;
+//     }
+
+//     try {
+
+//         // ==============================
+//         // Lấy thông tin user đăng nhập
+//         // ==============================
+
+//         const userJson =
+//             localStorage.getItem('credit_scoring_user');
+
+//         if (!userJson) {
+//             showNewDossierToast(
+//                 'Nhận việc không thành công',
+//                 'error'
+//             );
+//             return;
+//         }
+
+//         const user = JSON.parse(userJson);
+
+//         const userName = user?.userName;
+
+//         if (!userName) {
+//             showNewDossierToast(
+//                 'Nhận việc không thành công',
+//                 'error'
+//             );
+//             return;
+//         }
+
+
+//         // ==============================
+//         // Request body
+//         // ==============================
+
+//         const requestBody = {
+//             taskId: taskId,
+//             userName: userName
+//         };
+
+//         console.log(
+//             'POST /tasks/claim - request:',
+//             requestBody
+//         );
+
+
+//         // ==============================
+//         // Call API
+//         // ==============================
+
+//         const response = await fetch(
+//             `${API_BASE_URL}/scoring/api/v1/scoring/tasks/claim`,
+//             {
+//                 method: 'POST',
+//                 headers: {
+//                     'Content-Type': 'application/json'
+//                 },
+//                 body: JSON.stringify(requestBody)
+//             }
+//         );
+
+//         const message =
+//             await response.text();
+
+//         console.log(
+//             'POST /tasks/claim - HTTP status:',
+//             response.status
+//         );
+
+//         console.log(
+//             'POST /tasks/claim - response:',
+//             message
+//         );
+
+
+//         // ==============================
+//         // HTTP khác 200
+//         // ==============================
+
+//         if (response.status !== 200) {
+
+//             showNewDossierToast(
+//                 'Nhận việc không thành công',
+//                 'error'
+//             );
+
+//             return;
+//         }
+
+
+//         // ==============================
+//         // HTTP 200
+//         // ==============================
+
+//         let data = null;
+
+//         try {
+
+//             data = message
+//                 ? JSON.parse(message)
+//                 : null;
+
+//         } catch (error) {
+
+//             console.error(
+//                 'Parse claim response error:',
+//                 error
+//             );
+
+//             showNewDossierToast(
+//                 'Nhận việc không thành công',
+//                 'error'
+//             );
+
+//             return;
+//         }
+
+
+//         // ==============================
+//         // HTTP 200 + ID có giá trị
+//         // ==============================
+
+//         if (data?.id) {
+
+//             await loadUnassignedDossiers();
+
+//             showNewDossierToast(
+//                 'Nhận việc thành công',
+//                 'success'
+//             );
+
+//             return;
+//         }
+
+
+//         // ==============================
+//         // HTTP 200 + ID null
+//         // → lấy errorMsg từ backend
+//         // ==============================
+
+//         showNewDossierToast(
+//             data?.errorMsg ||
+//             'Nhận việc không thành công',
+//             'error'
+//         );
+
+//     } catch (error) {
+
+//         console.error(
+//             'Claim dossier error:',
+//             error
+//         );
+
+//         showNewDossierToast(
+//             'Nhận việc không thành công',
+//             'error'
+//         );
+//     }
+// }
+
+async function claimDossier(taskId, buttonElement) {
 
     if (!taskId) {
         showNewDossierToast(
@@ -384,50 +553,57 @@ async function claimDossier(taskId) {
         return;
     }
 
-    try {
+    // ==============================
+    // Lấy thông tin user đăng nhập
+    // ==============================
 
-        // ==============================
-        // Lấy thông tin user đăng nhập
-        // ==============================
+    const userJson =
+        localStorage.getItem('credit_scoring_user');
 
-        const userJson =
-            localStorage.getItem('credit_scoring_user');
-
-        if (!userJson) {
-            showNewDossierToast(
-                'Nhận việc không thành công',
-                'error'
-            );
-            return;
-        }
-
-        const user = JSON.parse(userJson);
-
-        const userName = user?.userName;
-
-        if (!userName) {
-            showNewDossierToast(
-                'Nhận việc không thành công',
-                'error'
-            );
-            return;
-        }
-
-
-        // ==============================
-        // Request body
-        // ==============================
-
-        const requestBody = {
-            taskId: taskId,
-            userName: userName
-        };
-
-        console.log(
-            'POST /tasks/claim - request:',
-            requestBody
+    if (!userJson) {
+        showNewDossierToast(
+            'Nhận việc không thành công',
+            'error'
         );
+        return;
+    }
 
+    let userName = '';
+
+    try {
+        const user = JSON.parse(userJson);
+        userName = user?.userName;
+    } catch (error) {
+        console.error(
+            'Parse user info error:',
+            error
+        );
+    }
+
+    if (!userName) {
+        showNewDossierToast(
+            'Nhận việc không thành công',
+            'error'
+        );
+        return;
+    }
+
+    // ==============================
+    // Request body
+    // ==============================
+
+    const requestBody = {
+        taskId: taskId,
+        userName: userName
+    };
+
+    console.log(
+        'POST /tasks/claim - request:',
+        requestBody
+    );
+
+    try {
+        setClaimDossierLoading(buttonElement, true);
 
         // ==============================
         // Call API
@@ -457,7 +633,6 @@ async function claimDossier(taskId) {
             message
         );
 
-
         // ==============================
         // HTTP khác 200
         // ==============================
@@ -471,7 +646,6 @@ async function claimDossier(taskId) {
 
             return;
         }
-
 
         // ==============================
         // HTTP 200
@@ -500,7 +674,6 @@ async function claimDossier(taskId) {
             return;
         }
 
-
         // ==============================
         // HTTP 200 + ID có giá trị
         // ==============================
@@ -516,7 +689,6 @@ async function claimDossier(taskId) {
 
             return;
         }
-
 
         // ==============================
         // HTTP 200 + ID null
@@ -540,6 +712,9 @@ async function claimDossier(taskId) {
             'Nhận việc không thành công',
             'error'
         );
+
+    } finally {
+        setClaimDossierLoading(buttonElement, false);
     }
 }
 
@@ -689,6 +864,33 @@ function changeNewDossierPage(page) {
     newCurrentPageDossier = page;
 
     renderUnassignedDossiers();
+}
+
+function setClaimDossierLoading(buttonElement, isLoading) {
+    const refreshButton = document.getElementById('btnRefreshNewDossier');
+
+    if (refreshButton) {
+        refreshButton.disabled = isLoading;
+    }
+
+    if (!buttonElement) {
+        return;
+    }
+
+    buttonElement.disabled = isLoading;
+
+    if (isLoading) {
+        buttonElement.classList.add('is-loading');
+        buttonElement.setAttribute('aria-busy', 'true');
+        buttonElement.innerHTML = `
+            <span class="dossier-spinner" aria-hidden="true"></span>
+            <span>Đang nhận...</span>
+        `;
+    } else {
+        buttonElement.classList.remove('is-loading');
+        buttonElement.removeAttribute('aria-busy');
+        buttonElement.textContent = 'Nhận hồ sơ';
+    }
 }
 
 

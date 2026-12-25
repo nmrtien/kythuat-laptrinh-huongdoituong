@@ -25,23 +25,37 @@ import java.time.format.ResolverStyle;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * Cài đặt nghiệp vụ hồ sơ tín dụng và Task.
+ * Quy trình: RB_RM khởi tạo -> RB_CA thẩm định -> RB_AM phê duyệt hoặc từ chối.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class ScoringService implements IScoring {
 
+    /** Truy cập collection credit_application. */
     private final CreditApplicationRepository applicationRepository;
 
+    /** Truy cập collection credit_task. */
     private final CreditTaskRepository taskRepository;
 
+    /** Client gRPC lấy mô hình từ config-service. */
     private final ConfigClient configClient;
 
+    /** Client gọi user-management-service. */
     private final UserClient userClient;
 
+    /** Client gọi notification-service để gửi email. */
     private final NotificationClient notificationClient;
 
 
+    /**
+     * Khởi tạo hồ sơ (CN02): kiểm tra dữ liệu, lưu hồ sơ, gửi email và tạo Task cho RB_RM.
+     * @param application thông tin hồ sơ
+     * @return Task đầu tiên, hoặc Task chứa errorMsg nếu không hợp lệ
+     */
     @Override
     public CreditTask createApplication(CreditApplication application) {
         String result = validateApplication(application);
@@ -66,9 +80,17 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Lấy hồ sơ theo khay (CN04).
+     * Trạng thái NEW: hồ sơ chưa có người nhận của nhóm quyền.
+     * Trạng thái khác: chỉ các hồ sơ người dùng đã tham gia xử lý.
+     * @param request nhóm quyền, tên đăng nhập và trạng thái
+     * @return danh sách hồ sơ, mới nhất đứng trước
+     */
     @Override
     public List<CreditApplication> getApplications(ApplicationRequest request) {
         List<CreditTask> tasks;
+        // Khay "Chưa phân công" lấy theo nhóm quyền, các khay khác lấy theo người dùng
         if (CreditStatus.NEW == request.getStatus())
             tasks = taskRepository.findAllByRoleGroupAndAssigneeIsNull(request.getRoleGroup());
         else tasks = taskRepository.findAllByRoleGroupAndAssignee(request.getRoleGroup(), request.getUserName());
@@ -87,6 +109,7 @@ public class ScoringService implements IScoring {
                     .toList();
         else
             applicationsFinal = new ArrayList<>(applications);
+        // Gắn mã Task vào hồ sơ để giao diện mở đúng Task
         Map<String, String> latestTaskMap = tasks.stream()
                 .collect(Collectors.toMap(CreditTask::getApplicationId, CreditTask::getId, (a, b) -> a));
         return applicationsFinal.stream()
@@ -96,6 +119,10 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Đóng hồ sơ theo mã Task.
+     * Chưa có API gọi trực tiếp; chức năng đóng hồ sơ hiện đi qua completeTask.
+     */
     @Override
     public CreditTask closeApplication(String taskId) {
         CreditTask task = validateTaskAction(taskId, CreditStatus.IN_PROGRESS);
@@ -112,6 +139,11 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Tiếp nhận hồ sơ (CN06): gán người xử lý, chuyển sang IN_PROGRESS và gửi email.
+     * @param claimTask mã Task và tên đăng nhập
+     * @return Task đã nhận, hoặc Task chứa errorMsg
+     */
     @Override
     public CreditTask claimTask(ClaimTask claimTask) {
         if (claimTask == null || !StringUtils.hasLength(claimTask.getTaskId())
@@ -120,6 +152,7 @@ public class ScoringService implements IScoring {
         CreditTask task = validateTaskAction(claimTask.getTaskId(), CreditStatus.NEW);
         if (StringUtils.hasLength(task.getErrorMsg()))
             return buildFailTask(task.getErrorMsg());
+        // Task đã có người nhận thì không cho nhận lại
         if (StringUtils.hasLength(task.getAssignee()))
             return buildFailTask("KHÔNG THÀNH CÔNG. CÔNG VIỆC ĐANG ĐƯỢC USER KHÁC XỬ LÝ");
         CreditApplication application = validateApplicationActionClaim(task.getApplicationId());
@@ -139,6 +172,10 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Lấy Task theo mã, kèm thông tin hồ sơ.
+     * @return Task, hoặc đối tượng rỗng nếu không tồn tại
+     */
     @Override
     public CreditTask getTask(String taskId) {
         CreditTask task = taskRepository.findById(taskId).orElse(new CreditTask());
@@ -151,20 +188,31 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Lấy Task của đúng người dùng và nhóm quyền trên một hồ sơ.
+     * @param request mã hồ sơ, tên đăng nhập và nhóm quyền
+     * @return Task kèm hồ sơ, hoặc Task chứa errorMsg
+     */
     @Override
     public CreditTask detailTask(ApplicationRequest request) {
-        CreditApplication application = applicationRepository
-                .findById(request.getApplicationId()).orElse(new CreditApplication());
         CreditTask task = taskRepository
                 .findByApplicationIdAndAssigneeAndRoleGroup(request.getApplicationId(), request.getUserName(),
                         request.getRoleGroup());
         if (task == null)
             return buildFailTask("BẠN KHÔNG CÓ CÔNG VIỆC NÀO CỦA HỒ SƠ NÀY");
+        CreditApplication application = applicationRepository
+                .findById(request.getApplicationId()).orElse(new CreditApplication());
         task.setApplication(application);
         return task;
     }
 
 
+    /**
+     * Hoàn thành Task (CN03, CN05, CN08, CN09).
+     * RB_AM hoặc yêu cầu đóng: kết thúc hồ sơ. Trường hợp khác: tạo Task cho bước tiếp theo.
+     * @param taskRequest câu trả lời, nhận xét và completeType
+     * @return Task đã hoàn thành, hoặc Task chứa errorMsg
+     */
     @Override
     public CreditTask completeTask(CreditTask taskRequest) {
         CreditApplication application = validateApplicationAction(taskRequest.getApplicationId());
@@ -174,12 +222,12 @@ public class ScoringService implements IScoring {
         CreditTask taskSaved = taskRepository.findById(taskRequest.getId()).orElse(null);
         if (taskSaved == null)
             return buildFailTask("KHÔNG THÀNH CÔNG. CÔNG VIỆC KHÔNG TỒN TẠI");
-        if (CreditStatus.IN_PROGRESS != application.getStatus() && RoleGroup.RB_RM != taskRequest.getRoleGroup())
-            return buildFailTask("KHÔNG THÀNH CÔNG. TRẠNG THÁI HỒ SƠ KHÔNG ĐƯỢC PHÉP HOÀN THÀNH");
         if (CreditStatus.CLOSED == taskRequest.getCompleteType() && !StringUtils.hasLength(taskRequest.getComment()))
             return buildFailTask("KHÔNG THÀNH CÔNG. LÝ DO ĐÓNG HỒ SƠ KHÔNG ĐƯỢC ĐỂ TRỐNG");
         taskSaved.setComment(taskRequest.getComment());
+        // Lưu câu trả lời của người xử lý
         taskSaved.setModels(taskRequest.getModels());
+        // Bước RB_CA: lưu kết quả CIC/CASA vào Task hiện tại và Task của RB_RM
         if (RoleGroup.RB_CA == taskSaved.getRoleGroup() && taskRequest.getCicCasaResponse() != null) {
             List<CreditTask> tasks = taskRepository.findAllByApplicationId(application.getId());
             List<CreditTask> rmTasks = tasks.stream()
@@ -191,6 +239,7 @@ public class ScoringService implements IScoring {
         }
         taskSaved.setStatus(CreditStatus.COMPLETED);
         CreditApplication applicationSaved = application;
+        // RB_AM quyết định hoặc yêu cầu đóng: kết thúc hồ sơ
         if (RoleGroup.RB_AM == taskSaved.getRoleGroup() || CreditStatus.CLOSED == taskRequest.getCompleteType()) {
             application.setStatus(taskRequest.getCompleteType());
             applicationSaved = saveApplication(application);
@@ -203,10 +252,12 @@ public class ScoringService implements IScoring {
             List<CreditTask> otherTasks = tasks.stream()
                     .filter(task -> !task.getId().equals(taskRequest.getId()))
                     .toList();
+            // Ghi lý do kết thúc vào các Task còn lại để mọi người tham gia đều xem được
             if (!CollectionUtils.isEmpty(otherTasks)) {
                 otherTasks.forEach(otherTask -> otherTask.setComment(taskSaved.getComment()));
                 taskRepository.saveAll(otherTasks);
             }
+            // Thông báo cho tất cả người đã tham gia xử lý
             Set<String> userNames = tasks.stream()
                     .map(CreditTask::getAssignee)
                     .filter(StringUtils::hasLength).collect(Collectors.toSet());
@@ -223,11 +274,13 @@ public class ScoringService implements IScoring {
         }
         taskSaved.setApplication(applicationSaved);
         CreditTask taskAfterSaved = taskRepository.save(taskSaved);
+        // Chưa kết thúc: tạo Task mới, chờ nhóm quyền tiếp theo tiếp nhận
         createNextTask(taskSaved, application, null, CreditStatus.NEW);
         return taskAfterSaved;
     }
 
 
+    /** Lấy mô hình theo nhóm quyền. Gọi gRPC sang config-service. */
     @Override
     public List<Model> getModels(String roleGroup) {
         if (!StringUtils.hasLength(roleGroup))
@@ -236,24 +289,36 @@ public class ScoringService implements IScoring {
     }
 
 
+    /** Lấy toàn bộ hồ sơ. */
     @Override
     public List<CreditApplication> getAllApplication() {
         return applicationRepository.findAll();
     }
 
 
+    /** Lấy toàn bộ Task. */
     @Override
     public List<CreditTask> getAllTasks() {
         return taskRepository.findAll();
     }
 
 
+    /**
+     * Tạo Task cho nhóm quyền tiếp theo và ghép câu hỏi của bước mới vào kết quả các bước trước.
+     * @param task Task vừa hoàn thành (Task rỗng khi mới khởi tạo hồ sơ)
+     * @param application hồ sơ đang xử lý
+     * @param assignee người xử lý, null nếu chờ tiếp nhận
+     * @param status trạng thái ban đầu của Task mới
+     * @return Task mới
+     */
     private CreditTask createNextTask(CreditTask task, CreditApplication application,
                                       String assignee, CreditStatus status) {
+        // Thứ tự xử lý: RB_RM -> RB_CA -> RB_AM
         RoleGroup nextRoleGroup = task.getRoleGroup() == null ? RoleGroup.RB_RM
                 : RoleGroup.RB_RM == task.getRoleGroup() ? RoleGroup.RB_CA : RoleGroup.RB_AM;
         LocalDateTime now = LocalDateTime.now();
         List<Model> models = task.getModels() == null ? new ArrayList<>() : task.getModels();
+        // API ngoài: gRPC đến config-service để lấy câu hỏi của bước mới
         List<Model> modelsNew = getModels(nextRoleGroup.name());
         models.addAll(modelsNew);
         CreditTask newTask = new CreditTask();
@@ -275,6 +340,7 @@ public class ScoringService implements IScoring {
     }
 
 
+    /** Kiểm tra hồ sơ tồn tại trước khi tiếp nhận. */
     private CreditApplication validateApplicationActionClaim(String applicationId) {
         CreditApplication application = applicationRepository.findById(applicationId).orElse(new CreditApplication());
         if (application.getId() == null) {
@@ -285,6 +351,10 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Kiểm tra hồ sơ tồn tại và đang IN_PROGRESS.
+     * @return hồ sơ; errorMsg có giá trị nếu không hợp lệ
+     */
     private CreditApplication validateApplicationAction(String applicationId) {
         CreditApplication application = applicationRepository.findById(applicationId).orElse(new CreditApplication());
         if (application.getId() == null) {
@@ -299,6 +369,10 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Kiểm tra Task tồn tại và đúng trạng thái yêu cầu.
+     * @return Task; errorMsg có giá trị nếu không hợp lệ
+     */
     private CreditTask validateTaskAction(String taskId, CreditStatus status) {
         CreditTask task = getTask(taskId);
         if (task.getId() == null) {
@@ -313,6 +387,7 @@ public class ScoringService implements IScoring {
     }
 
 
+    /** Lưu hồ sơ và cập nhật thời gian tạo, thời gian sửa. */
     private CreditApplication saveApplication(CreditApplication application) {
         LocalDateTime now = LocalDateTime.now();
         if (application.getId() == null)
@@ -322,6 +397,10 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Kiểm tra dữ liệu bắt buộc và định dạng khi khởi tạo hồ sơ.
+     * @return thông báo lỗi đầu tiên gặp phải, hoặc null nếu hợp lệ
+     */
     private String validateApplication(CreditApplication application) {
         if (application == null)
             return "KHÔNG THÀNH CÔNG. THÔNG TIN HỒ SƠ KHÔNG ĐƯỢC PHÉP NULL";
@@ -329,11 +408,13 @@ public class ScoringService implements IScoring {
             return "KHÔNG THÀNH CÔNG. LOẠI CHỨNG TỪ PHÁP LÝ KHÁCH HÀNG KHÔNG ĐƯỢC ĐỂ TRỐNG";
         if (!StringUtils.hasLength(application.getLegalDocNumber()))
             return "KHÔNG THÀNH CÔNG. SỐ CHỨNG TỪ PHÁP LÝ KHÁCH HÀNG KHÔNG ĐƯỢC ĐỂ TRỐNG";
+        // Số giấy tờ gồm 12 chữ số (CCCD)
         String regexLegalDocNumber = "^\\d{12}$";
         if (!application.getLegalDocNumber().matches(regexLegalDocNumber))
             return "KHÔNG THÀNH CÔNG. ĐỊNH DẠNG SỐ CHỨNG TỪ PHÁP LÝ KHÁCH HÀNG KHÔNG HỢP LỆ";
         if (!StringUtils.hasLength(application.getPhone()))
             return "KHÔNG THÀNH CÔNG. SỐ ĐIỆN THOẠI KHÁCH HÀNG KHÔNG ĐƯỢC ĐỂ TRỐNG";
+        // Số điện thoại gồm 10 số và bắt đầu bằng 0
         String regexPhone = "^0\\d{9}$";
         if (!application.getPhone().matches(regexPhone))
             return "KHÔNG THÀNH CÔNG. ĐỊNH DẠNG SỐ ĐIỆN THOẠI KHÁCH HÀNG KHÔNG HỢP LỆ";
@@ -356,11 +437,17 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Kiểm tra ngày sinh đúng định dạng dd/MM/yyyy, là ngày có thật và ở trong quá khứ.
+     * @param birthdayStr chuỗi ngày sinh
+     * @return true nếu hợp lệ
+     */
     public static boolean isValidBirthday(String birthdayStr) {
         String regexBirthday = "^\\d{2}/\\d{2}/\\d{4}$";
         if (birthdayStr == null || !birthdayStr.matches(regexBirthday)) {
             return false;
         }
+        // Chế độ STRICT loại các ngày không có thật, ví dụ 31/02
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
                 .withResolverStyle(ResolverStyle.STRICT);
         try {
@@ -373,6 +460,7 @@ public class ScoringService implements IScoring {
     }
 
 
+    /** Ghi log và tạo Task chỉ chứa thông báo lỗi để trả về cho người gọi. */
     private CreditTask buildFailTask(String errorMsg) {
         log.error(errorMsg);
         CreditTask creditTask = new CreditTask();
@@ -381,9 +469,18 @@ public class ScoringService implements IScoring {
     }
 
 
+    /**
+     * Gửi email theo tên đăng nhập.
+     * Gọi hai API ngoài service: user-management-service để lấy địa chỉ email,
+     * sau đó notification-service để gửi.
+     * @param userNames danh sách tên đăng nhập
+     * @param subject tiêu đề
+     * @param content nội dung
+     */
     private void sendEmail(Set<String> userNames, String subject, String content) {
         Email email = new Email();
         email.setTo(userNames);
+        // API ngoài: POST http://localhost:8081/api/v1/users/detail
         List<SystemUser> users = userClient.getUsers(email);
         if (CollectionUtils.isEmpty(users)) {
             log.info("get users with response is empty");
@@ -395,6 +492,7 @@ public class ScoringService implements IScoring {
         email.setTo(to);
         email.setSubject(subject);
         email.setContent(content);
+        // API ngoài: POST http://localhost:8084/api/v1/notifications
         notificationClient.sendEmail(email);
     }
 

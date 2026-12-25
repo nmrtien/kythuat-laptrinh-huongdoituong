@@ -6,6 +6,7 @@ spring:
     gateway:
       globalcors:
         add-to-simple-url-handler-mapping: true
+        # Cho phép mọi nguồn gọi API; cần giới hạn theo tên miền khi triển khai thật
         cors-configurations:
           '[/**]':
             allowedOrigins: "*"
@@ -18,7 +19,7 @@ spring:
           predicates:
             - Path=/users/**
           filters:
-            - StripPrefix=1
+            - StripPrefix=1 # Bỏ tiền tố đầu tiên trước khi chuyển đến service
 
         # Route cho Config Service
         - id: config-service
@@ -26,15 +27,15 @@ spring:
           predicates:
             - Path=/configs/**
           filters:
-            - StripPrefix=1
+            - StripPrefix=1 # Bỏ tiền tố đầu tiên trước khi chuyển đến service
 
         # Route cho Scoring Service
-        - id: salary-service
+        - id: scoring-service
           uri: http://localhost:8083 # Port HTTP của Scoring Service
           predicates:
             - Path=/scoring/**
           filters:
-            - StripPrefix=1
+            - StripPrefix=1 # Bỏ tiền tố đầu tiên trước khi chuyển đến service
 
         # Route cho Notification Service
         - id: notification-service
@@ -42,8 +43,9 @@ spring:
           predicates:
             - Path=/notifications/**
           filters:
-            - StripPrefix=1
+            - StripPrefix=1 # Bỏ tiền tố đầu tiên trước khi chuyển đến service
 
+# Gom tài liệu Swagger của các service về một trang
 springdoc:
   swagger-ui:
     urls:

@@ -337,3 +337,29 @@
     max-width: none !important;
     box-sizing: border-box;
 }
+
+@keyframes dossier-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.dossier-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    display: inline-block;
+    animation: dossier-spin 0.75s linear infinite;
+    vertical-align: middle;
+}
+
+.dossier-submit-button.is-loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: not-allowed;
+    opacity: 0.85;
+}

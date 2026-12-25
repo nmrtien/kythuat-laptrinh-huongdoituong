@@ -16,15 +16,23 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Cài đặt nghiệp vụ mô hình chấm điểm. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ModelService implements IModel {
 
+    /** Truy cập collection model. */
     private final ModelRepository modelRepository;
 
+    /** Nghiệp vụ câu hỏi. */
     private final IQuestion questionService;
 
+    /**
+     * Tạo mô hình: kiểm tra dữ liệu, kiểm tra trùng mã rồi lưu cùng danh sách câu hỏi.
+     * @param model mô hình cần tạo
+     * @return thông báo kết quả
+     */
     @Override
     public String create(Model model) {
         String result = validateModel(model);
@@ -40,6 +48,11 @@ public class ModelService implements IModel {
     }
 
 
+    /**
+     * Cập nhật mô hình. Mã mô hình luôn giữ theo dữ liệu đã lưu.
+     * @param model thông tin mới, bắt buộc có id
+     * @return thông báo kết quả
+     */
     @Override
     public String update(Model model) {
         String result = validateModel(model);
@@ -55,11 +68,16 @@ public class ModelService implements IModel {
             log.error(result);
             return result;
         }
+        // Không cho phép đổi mã mô hình
         model.setModelCode(modelSaved.getModelCode());
         return saveModel(model);
     }
 
 
+    /**
+     * Lấy mô hình theo id kèm các câu hỏi đang thuộc mô hình.
+     * @return mô hình, hoặc đối tượng rỗng nếu không tồn tại
+     */
     @Override
     public Model detail(String id) {
         Model model = modelRepository.findById(id).orElse(new Model());
@@ -72,12 +90,18 @@ public class ModelService implements IModel {
     }
 
 
+    /** Lấy danh sách mô hình để hiển thị. */
     @Override
     public List<Model> list() {
         return modelRepository.findAllByOrderByModelNameDesc();
     }
 
 
+    /**
+     * Lấy mô hình kèm câu hỏi theo nhóm quyền, được gRPC server gọi.
+     * @param roleGroup nhóm quyền
+     * @return danh sách mô hình đã ghép câu hỏi
+     */
     @Override
     public List<Model> list(String roleGroup) {
         List<Model> models = modelRepository.findAllByRoleGroup(roleGroup);
@@ -86,9 +110,11 @@ public class ModelService implements IModel {
         Set<String> modelCodes = models.stream()
                 .map(Model::getModelCode)
                 .collect(Collectors.toSet());
+        // Lấy câu hỏi của mọi mô hình trong một truy vấn, tránh truy vấn lặp từng mô hình
         List<Question> questions = questionService.list(modelCodes);
         if (CollectionUtils.isEmpty(questions))
             return models;
+        // Gom câu hỏi theo mã mô hình để ghép vào từng mô hình
         Map<String, List<Question>> map = questions.stream()
                 .collect(Collectors.groupingBy(Question::getModelCode));
         for (Model model : models) {
@@ -98,6 +124,7 @@ public class ModelService implements IModel {
     }
 
 
+    /** Lưu mô hình và gắn các câu hỏi được chọn với mã mô hình. */
     private String saveModel(Model model) {
         modelRepository.save(model);
         List<Question> questions = model.getQuestions();
@@ -112,6 +139,10 @@ public class ModelService implements IModel {
     }
 
 
+    /**
+     * Kiểm tra mã, tên, nhóm quyền và danh sách câu hỏi.
+     * @return thông báo lỗi đầu tiên gặp phải, hoặc null nếu hợp lệ
+     */
     private String validateModel(Model model) {
         if (model == null)
             return "KHÔNG THÀNH CÔNG. THÔNG TIN MÔ HÌNH KHÔNG ĐƯỢC PHÉP NULL";

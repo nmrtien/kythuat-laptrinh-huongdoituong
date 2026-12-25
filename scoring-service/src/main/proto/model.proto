@@ -3,29 +3,33 @@ syntax = "proto3";
 option java_multiple_files = true;
 package com.hollow.grpc;
 
+// Hợp đồng gRPC giữa config-service (server) và scoring-service (client).
+// File này phải giống nhau ở hai service.
 service ModelService {
+  // Lấy các mô hình kèm câu hỏi theo nhóm quyền
   rpc GetModels (ModelRequest) returns (ModelResponse);
 }
 
+// Yêu cầu: nhóm quyền cần lấy mô hình (RB_RM hoặc RB_CA)
 message ModelRequest {
-  int32 roleGroup = 4;
+  string roleGroup = 4;
 }
 
-// 1. Phản hồi trả về chứa một DANH SÁCH các Model
+// Phản hồi: danh sách mô hình
 message ModelResponse {
   repeated ModelData models = 1;
 }
 
-// 2. Định nghĩa cấu trúc đối tượng Model
+// Một mô hình chấm điểm kèm danh sách câu hỏi
 message ModelData {
   string id = 1;
-  string model_code = 2; // Nên dùng snake_case trong proto, gRPC Java sẽ tự map thành camelCase
+  string model_code = 2;
   string model_name = 3;
-  string role_group = 4; // Integer trong Java map thành int32 trong proto
-  repeated QuestionData questions = 5; // Danh sách Question
+  string role_group = 4;
+  repeated QuestionData questions = 5;
 }
 
-// 3. Định nghĩa cấu trúc đối tượng Question
+// Một câu hỏi thuộc mô hình
 message QuestionData {
   string id = 1;
   string question_code = 2;

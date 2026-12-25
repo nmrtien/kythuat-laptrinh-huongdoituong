@@ -12,17 +12,25 @@ import ptit.entity.Model;
 
 import java.util.List;
 
+/** API GỌI RA NGOÀI SERVICE (gRPC): config-service, cổng 9092. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ConfigClient {
 
+    /** Stub gRPC đồng bộ, địa chỉ khai báo tại grpc.client.model-service.address. */
     @GrpcClient("model-service")
     private ModelServiceGrpc.ModelServiceBlockingStub modelServiceStub;
 
+    /** Chuyển dữ liệu Protobuf thành Model, Question. */
     private final ClientModelMapper clientModelMapper;
 
 
+    /**
+     * Gọi hàm GetModels khai báo trong model.proto.
+     * @param roleGroup nhóm quyền cần lấy mô hình
+     * @return danh sách mô hình kèm câu hỏi
+     */
     public List<Model> getModels(String roleGroup) {
         // 1. Tạo request
         ModelRequest request = ModelRequest.newBuilder()

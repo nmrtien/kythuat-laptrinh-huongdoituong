@@ -4,16 +4,24 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Kết quả tra cứu CIC/CASA của khách hàng. */
 public class CicCasaResponse {
 
+    /** Số giấy tờ pháp lý. */
     private String legalDocNumber;
+    /** Mã khách hàng (CIF). */
     private String cif;
+    /** Họ và tên. */
     private String fullName;
+    /** Thời điểm tra cứu. */
     private LocalDateTime fetchedAt;
 
+    /** Thông tin lịch sử tín dụng. */
     private CicSummaryDto cic;
+    /** Thông tin tài khoản thanh toán. */
     private CasaSummaryDto casa;
 
+    /** Thông tin lịch sử tín dụng từ CIC. */
     public static class CicSummaryDto {
         private String status;            // SUCCESS / NOT_FOUND / ERROR
         private String creditScore;       // Điểm CIC (nếu có)
@@ -43,6 +51,7 @@ public class CicCasaResponse {
         public void setNote(String note) { this.note = note; }
     }
 
+    /** Thông tin tổng hợp tài khoản thanh toán (CASA). */
     public static class CasaSummaryDto {
         private String status;              // SUCCESS / NOT_FOUND / ERROR
         private Integer accountCount;       // Số tài khoản CASA
@@ -50,6 +59,7 @@ public class CicCasaResponse {
         private BigDecimal avgBalance3m;    // Số dư bình quân 3 tháng (VND)
         private BigDecimal avgBalance6m;    // Số dư bình quân 6 tháng (VND)
         private BigDecimal monthlyInflowAvg;// Dòng tiền vào bình quân/tháng (VND)
+        /** Danh sách tài khoản. */
         private List<CasaAccountItemDto> accounts;
 
         // Getters & Setters
@@ -69,10 +79,15 @@ public class CicCasaResponse {
         public void setAccounts(List<CasaAccountItemDto> accounts) { this.accounts = accounts; }
     }
 
+    /** Thông tin một tài khoản thanh toán. */
     public static class CasaAccountItemDto {
+        /** Số tài khoản. */
         private String accountNumber;
+        /** Loại tiền tệ. */
         private String currency;
+        /** Số dư hiện tại. */
         private BigDecimal currentBalance;
+        /** Trạng thái tài khoản: ACTIVE hoặc DORMANT. */
         private String accountStatus;
 
         // Getters & Setters

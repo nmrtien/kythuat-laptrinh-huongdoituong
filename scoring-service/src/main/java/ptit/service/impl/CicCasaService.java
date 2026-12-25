@@ -15,22 +15,34 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+/**
+ * Tạo dữ liệu CIC/CASA MÔ PHỎNG, thay cho kết nối thật đến CIC và hệ thống lõi ngân hàng.
+ * Cùng một khách hàng luôn nhận các chỉ số tài chính giống nhau.
+ */
 @Service
 public class CicCasaService implements ICicCasa {
 
+    /** Các nhóm nợ mô phỏng; NHOM_1 lặp lại nhiều lần để có xác suất cao hơn. */
     private static final String[] DEBT_GROUPS = {
             "NHOM_1", "NHOM_1", "NHOM_1", "NHOM_1",
             "NHOM_2", "NHOM_3"
     };
 
+    /** Các trạng thái tài khoản mô phỏng; ACTIVE có xác suất cao hơn. */
     private static final String[] ACCOUNT_STATUSES = {
             "ACTIVE", "ACTIVE", "ACTIVE", "DORMANT"
     };
 
 
+    /**
+     * Tạo thông tin CIC/CASA cho khách hàng (CN07).
+     * @param request số giấy tờ, CIF hoặc mã hồ sơ
+     * @return thông tin CIC và CASA mô phỏng
+     */
     @Override
     public CicCasaResponse fetchCicCasa(CicCasaFetchRequest request) {
         String customerKey = resolveCustomerKey(request);
+        // Hạt giống cố định theo khách hàng nên kết quả lặp lại được
         long seed = toDeterministicSeed(customerKey);
         Random random = new Random(seed);
 
@@ -45,6 +57,10 @@ public class CicCasaService implements ICicCasa {
         return response;
     }
 
+    /**
+     * Xác định khóa khách hàng theo thứ tự ưu tiên: số giấy tờ, CIF, mã hồ sơ.
+     * @throws IllegalArgumentException nếu thiếu cả ba thông tin
+     */
     private String resolveCustomerKey(CicCasaFetchRequest request) {
         if (request != null && request.getLegalDocNumber() != null && !request.getLegalDocNumber().trim().isEmpty()) {
             return request.getLegalDocNumber().trim().toUpperCase();
@@ -58,6 +74,7 @@ public class CicCasaService implements ICicCasa {
         throw new IllegalArgumentException("Thiếu số chứng từ pháp lý (legalDocNumber) để kéo thông tin CIC/CASA.");
     }
 
+    /** Tạo thông tin lịch sử tín dụng mô phỏng. */
     private CicCasaResponse.CicSummaryDto buildMockCic(Random random, String customerKey) {
         CicCasaResponse.CicSummaryDto cic = new CicCasaResponse.CicSummaryDto();
         cic.setStatus("SUCCESS");
@@ -92,6 +109,7 @@ public class CicCasaService implements ICicCasa {
         return cic;
     }
 
+    /** Tạo thông tin tài khoản thanh toán mô phỏng. */
     private CicCasaResponse.CasaSummaryDto buildMockCasa(Random random, String customerKey) {
         CicCasaResponse.CasaSummaryDto casa = new CicCasaResponse.CasaSummaryDto();
         casa.setStatus("SUCCESS");
@@ -131,11 +149,13 @@ public class CicCasaService implements ICicCasa {
         return casa;
     }
 
+    /** Sinh mã CIF 9 chữ số khi yêu cầu không có CIF. */
     private String generateMockCif(Random random) {
         long cifNum = 100_000_000L + (Math.abs(random.nextLong()) % 899_999_999L);
         return String.valueOf(cifNum);
     }
 
+    /** Sinh số tiền trong khoảng cho trước, làm tròn xuống đến nghìn đồng. */
     private BigDecimal randomMoney(Random random, long minVnd, long maxVnd) {
         if (maxVnd <= minVnd) {
             return BigDecimal.valueOf(minVnd);
@@ -146,6 +166,7 @@ public class CicCasaService implements ICicCasa {
         return BigDecimal.valueOf(roundedThousand);
     }
 
+    /** Băm SHA-256 chuỗi đầu vào thành hạt giống cố định cho bộ sinh số ngẫu nhiên. */
     private long toDeterministicSeed(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

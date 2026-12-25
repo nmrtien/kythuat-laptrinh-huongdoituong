@@ -10,21 +10,26 @@ import ptit.entity.Question;
 
 import java.util.List;
 
+/**
+ * Chuyển dữ liệu Protobuf nhận từ config-service thành đối tượng nội bộ.
+ * MapStruct tự sinh phần cài đặt khi biên dịch.
+ */
 @Mapper(
         componentModel = "spring",
         nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS
 )
 public interface ClientModelMapper {
 
-    // Map một danh sách Proto ModelData -> Danh sách ModelDto của Client
+    /** Chuyển danh sách mô hình. */
     List<Model> toDtoList(List<ModelData> grpcModels);
 
-    // Map câu hỏi: MapStruct tự động khớp các trường trùng tên (id, questionCode, questionName...)
+    /** Chuyển một câu hỏi; các trường trùng tên được khớp tự động. */
     Question toQuestionDto(QuestionData grpcQuestion);
 
-    // Map từng ModelData
-    // Trường repeated questions trong Proto khi compile sang Java sinh ra getQuestionsList()
-    // MapStruct sẽ tự động gọi getQuestionsList() để map sang List<QuestionDto>
+    /**
+     * Chuyển một mô hình.
+     * Trường questions trong file proto sinh ra getQuestionsList() nên cần khai báo ánh xạ.
+     */
     @Mapping(source = "questionsList", target = "questions")
     Model toModelDto(ModelData grpcModel);
 

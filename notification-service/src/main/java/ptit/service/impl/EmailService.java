@@ -13,22 +13,32 @@ import ptit.entity.Email;
 import ptit.service.IEmail;
 
 
+/** Cài đặt nghiệp vụ gửi email qua Gmail SMTP. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailService implements IEmail {
 
+    /** Thành phần gửi thư của Spring Mail, cấu hình trong application.properties. */
     private final JavaMailSender mailSender;
 
+    /** Địa chỉ gửi, lấy từ spring.mail.username. */
     @Value("${spring.mail.username}")
     private String from;
 
+    /**
+     * GỌI DỊCH VỤ NGOÀI: gửi email qua Gmail SMTP (smtp.gmail.com, cổng 587).
+     * Bỏ qua nếu thiếu tiêu đề, nội dung hoặc người nhận. Lỗi gửi thư chỉ ghi log
+     * để không làm gián đoạn nghiệp vụ của service gọi đến.
+     * @param email nội dung cần gửi
+     */
     @Override
     public void sendEmail(Email email) {
         try {
             if (email == null || !StringUtils.hasLength(email.getSubject()) || !StringUtils.hasLength(email.getContent())
                     || CollectionUtils.isEmpty(email.getTo()))
                 return;
+            // Ghép lời chào, nội dung và chữ ký thành email HTML
             String greeting = "<p>Dear anh/chị,</p>" ;
             String signature = "<br>\n" +
                     "<br>\n" +
@@ -59,6 +69,7 @@ public class EmailService implements IEmail {
                 helper.setCc(email.getCc().toArray(new String[0]));
             helper.setSubject(email.getSubject());
             helper.setText(content, true);
+            // Lời gọi ra dịch vụ ngoài Gmail SMTP
             mailSender.send(message);
         } catch (Exception e) {
             log.error(e.getMessage(), e);

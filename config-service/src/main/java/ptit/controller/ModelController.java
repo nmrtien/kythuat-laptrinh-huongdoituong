@@ -8,15 +8,21 @@ import ptit.service.IModel;
 
 import java.util.List;
 
+/** REST API quản lý mô hình chấm điểm (CN11, CN13). */
 @RestController
 @RequestMapping("/api/v1/configs/models")
 @RequiredArgsConstructor
 public class ModelController {
 
+    /** Nghiệp vụ mô hình chấm điểm. */
     private final IModel modelService;
 
 
-    // 1. Tạo mới Model
+    /**
+     * Tạo mới mô hình (CN13).
+     * @param model mô hình kèm danh sách câu hỏi
+     * @return HTTP 200 nếu thành công, 400 nếu dữ liệu không hợp lệ, 500 nếu lỗi hệ thống
+     */
     @PostMapping
     public ResponseEntity<Object> create(@RequestBody Model model) {
         try {
@@ -31,7 +37,11 @@ public class ModelController {
     }
 
 
-    // 2. Cập nhật Model
+    /**
+     * Cập nhật mô hình, nhóm quyền và danh sách câu hỏi (CN11, CN13).
+     * @param model thông tin mới, bắt buộc có id
+     * @return HTTP 200 nếu thành công, 400 nếu dữ liệu không hợp lệ, 500 nếu lỗi hệ thống
+     */
     @PutMapping
     public ResponseEntity<Object> update(@RequestBody Model model) {
         try {
@@ -46,7 +56,10 @@ public class ModelController {
     }
 
 
-    // 3. Hiển thị chi tiet Model theo id
+    /**
+     * Lấy chi tiết mô hình kèm câu hỏi.
+     * @return HTTP 200 kèm kết quả, 500 nếu lỗi hệ thống
+     */
     @GetMapping("/{id}")
     public ResponseEntity<Object> detail(@PathVariable String id) {
         try {
@@ -58,7 +71,10 @@ public class ModelController {
     }
 
 
-    // 4. Hiển thị danh sách Model
+    /**
+     * Lấy danh sách mô hình.
+     * @return HTTP 200 kèm kết quả, 500 nếu lỗi hệ thống
+     */
     @GetMapping()
     public ResponseEntity<Object> list() {
         try {

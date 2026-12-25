@@ -9,15 +9,21 @@ import ptit.service.ISystemUser;
 
 import java.util.List;
 
+/** REST API quản lý người dùng và đăng nhập (CN01, CN10, CN11). */
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserManagementController {
 
+    /** Nghiệp vụ người dùng. */
     private final ISystemUser systemUserService;
 
 
-    // 1. Tạo mới SystemUser
+    /**
+     * Tạo mới người dùng (CN10).
+     * @param systemUser thông tin người dùng, không cần gửi mật khẩu
+     * @return HTTP 200 nếu thành công, 400 nếu dữ liệu không hợp lệ, 500 nếu lỗi hệ thống
+     */
     @PostMapping
     public ResponseEntity<Object> create(@RequestBody SystemUser systemUser) {
         try {
@@ -32,7 +38,11 @@ public class UserManagementController {
     }
 
 
-    // 2. Cập nhật SystemUser
+    /**
+     * Cập nhật người dùng, nhóm quyền và trạng thái (CN10, CN11).
+     * @param systemUser thông tin mới, bắt buộc có id
+     * @return HTTP 200 nếu thành công, 400 nếu dữ liệu không hợp lệ, 500 nếu lỗi hệ thống
+     */
     @PutMapping
     public ResponseEntity<Object> update(@RequestBody SystemUser systemUser) {
         try {
@@ -47,7 +57,10 @@ public class UserManagementController {
     }
 
 
-    // 3. Hiển thị chi tiet SystemUser theo id
+    /**
+     * Lấy chi tiết người dùng theo id.
+     * @return HTTP 200 kèm kết quả, 500 nếu lỗi hệ thống
+     */
     @GetMapping("/{id}")
     public ResponseEntity<Object> detail(@PathVariable String id) {
         try {
@@ -59,7 +72,10 @@ public class UserManagementController {
     }
 
 
-    // 4. Hiển thị danh sách SystemUser
+    /**
+     * Lấy danh sách người dùng.
+     * @return HTTP 200 kèm kết quả, 500 nếu lỗi hệ thống
+     */
     @GetMapping()
     public ResponseEntity<Object> list() {
         try {
@@ -71,6 +87,12 @@ public class UserManagementController {
     }
 
 
+    /**
+     * Lấy thông tin nhiều người dùng theo tên đăng nhập.
+     * API nội bộ, scoring-service gọi để tìm email người nhận.
+     * @param request danh sách tên đăng nhập nằm trong trường to
+     * @return HTTP 200 kèm kết quả, 500 nếu lỗi hệ thống
+     */
     @PostMapping("/detail")
     public ResponseEntity<Object> getUsers(@RequestBody Email request) {
         try {
@@ -82,7 +104,11 @@ public class UserManagementController {
     }
 
 
-    // 5. Login
+    /**
+     * Đăng nhập (CN01).
+     * @param systemUser chứa userName và password
+     * @return thông tin người dùng, hoặc đối tượng rỗng nếu sai thông tin hay tài khoản bị khóa
+     */
     @PostMapping("/login")
     public ResponseEntity<Object> login(@RequestBody SystemUser systemUser) {
         try {

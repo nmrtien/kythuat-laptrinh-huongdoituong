@@ -646,19 +646,12 @@ function registerCreateDossierEvents() {
 
             const submitButton =
                 document.getElementById('btnCreateDossier');
-
+// ===============================
+            // SUBMIT
+            // ===============================
 
             try {
-
-                if (submitButton) {
-
-                    submitButton.disabled = true;
-
-                    submitButton.textContent =
-                        'Đang khởi tạo...';
-
-                }
-
+                setCreateDossierLoading(true);
 
                 const response =
                     await createDossier(dossier);
@@ -722,16 +715,94 @@ function registerCreateDossierEvents() {
 
             } finally {
 
-                if (submitButton) {
-
-                    submitButton.disabled = false;
-
-                    submitButton.textContent =
-                        'Khởi tạo hồ sơ';
-
-                }
+                setCreateDossierLoading(false);
 
             }
+
+            // try {
+
+            //     if (submitButton) {
+
+            //         submitButton.disabled = true;
+
+            //         submitButton.textContent =
+            //             'Đang khởi tạo...';
+
+            //     }
+
+
+            //     const response =
+            //         await createDossier(dossier);
+
+
+            //     // ===============================
+            //     // HTTP 200 NHƯNG NGHIỆP VỤ THẤT BẠI
+            //     // ===============================
+
+            //     if (!response || response.id === null) {
+
+            //         showCreateDossierToast(
+            //             response?.errorMsg ||
+            //             'Khởi tạo hồ sơ thất bại',
+            //             'error'
+            //         );
+
+            //         return;
+            //     }
+
+
+            //     // ===============================
+            //     // KHỞI TẠO THÀNH CÔNG
+            //     // ===============================
+
+            //     showCreateDossierToast(
+            //         'Khởi tạo hồ sơ thành công',
+            //         'success'
+            //     );
+
+
+            //     // ===============================
+            //     // RESET FORM
+            //     // ===============================
+
+            //     document
+            //         .querySelectorAll(
+            //             '.dossier-form input, .dossier-form select'
+            //         )
+            //         .forEach(function (element) {
+
+            //             element.value = '';
+
+            //         });
+
+
+            // } catch (error) {
+
+            //     console.error(
+            //         'Create dossier error:',
+            //         error
+            //     );
+
+
+            //     showCreateDossierToast(
+            //         error.message ||
+            //         'Khởi tạo hồ sơ thất bại',
+            //         'error'
+            //     );
+
+
+            // } finally {
+
+            //     if (submitButton) {
+
+            //         submitButton.disabled = false;
+
+            //         submitButton.textContent =
+            //             'Khởi tạo hồ sơ';
+
+            //     }
+
+            // }
 
         });
 }
@@ -773,6 +844,34 @@ function showCreateDossierToast(message, type = 'info') {
         toast.classList.remove('show');
         toast.classList.add('hidden');
     }, 5000);
+}
+
+function setCreateDossierLoading(isLoading) {
+    const submitButton = document.getElementById('btnCreateDossier');
+    const resetButton = document.getElementById('btnResetDossier');
+
+    if (resetButton) {
+        resetButton.disabled = isLoading;
+    }
+
+    if (!submitButton) {
+        return;
+    }
+
+    submitButton.disabled = isLoading;
+
+    if (isLoading) {
+        submitButton.classList.add('is-loading');
+        submitButton.setAttribute('aria-busy', 'true');
+        submitButton.innerHTML = `
+            <span class="dossier-spinner" aria-hidden="true"></span>
+            <span>Đang khởi tạo...</span>
+        `;
+    } else {
+        submitButton.classList.remove('is-loading');
+        submitButton.removeAttribute('aria-busy');
+        submitButton.textContent = 'Khởi tạo hồ sơ';
+    }
 }
 
 // ===============================

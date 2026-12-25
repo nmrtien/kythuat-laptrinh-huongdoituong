@@ -1,9 +1,17 @@
 package ptit.entity;
 
+/**
+ * Yêu cầu tra cứu CIC/CASA.
+ * Cần ít nhất một trong các thông tin: số giấy tờ, CIF hoặc mã hồ sơ.
+ */
 public class CicCasaFetchRequest {
+    /** Mã hồ sơ. */
     private String applicationId;
+    /** Mã khách hàng (CIF). */
     private String cif;
+    /** Loại giấy tờ pháp lý. */
     private String legalDocType;
+    /** Số giấy tờ pháp lý. */
     private String legalDocNumber;
 
     // Getters & Setters

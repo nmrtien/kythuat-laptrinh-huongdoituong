@@ -1,5 +1,10 @@
+# Kết quả build
+target/
+
+# File của IDE
 .idea/
+*.iml
 .vscode/
-node_modules/
-*.log
+
+# Thông tin nhạy cảm
 .env
